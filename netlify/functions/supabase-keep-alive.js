@@ -1,6 +1,7 @@
 // Netlify runs this on the schedule in netlify.toml.
-// It reads one value from the accounts table so the free Supabase
-// project does not look unused. The website never calls this function.
+// It saves one private heartbeat row so the free Supabase project
+// counts as in use. It does not change any account.
+// The website never calls this function.
 
 import { pingSupabaseDatabase } from "../../shared/supabaseKeepAlive.js";
 
@@ -35,7 +36,8 @@ const FAILURE = {
   missing_config: "The Supabase address or secret key is missing.",
   request_failed: "The request did not reach the database.",
   http_error: "The database did not answer.",
-  not_a_query: "The reply was not a database result.",
+  not_a_query: "The reply was not a saved heartbeat row.",
+  missing_table: "The heartbeat table is not there yet. Run the project_keepalive SQL in the Supabase SQL editor once.",
 };
 
 export default async function supabaseKeepAlive(req, context) {
@@ -46,7 +48,7 @@ export default async function supabaseKeepAlive(req, context) {
   });
   if (!result.ok) {
     const detail = FAILURE[result.reason] || "The database did not answer.";
-    const withStatus = result.status
+    const withStatus = result.status && result.reason !== "missing_table"
       ? `${detail.replace(/\.$/, "")} (HTTP ${result.status}).`
       : detail;
     console.error(line("supabase keep-alive failed.", withStatus));
@@ -54,7 +56,7 @@ export default async function supabaseKeepAlive(req, context) {
   }
   console.log(line(
     "supabase keep-alive ok.",
-    `The database answered (${result.rows} ${result.rows === 1 ? "row" : "rows"}).`,
+    "The heartbeat row was saved.",
     upcoming ? `Next run: ${upcoming}` : "",
   ));
 }
